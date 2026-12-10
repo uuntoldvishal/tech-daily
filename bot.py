@@ -58,13 +58,22 @@ bot = telebot.TeleBot(BOT_TOKEN)
 user_states = {}
 
 def shorten_url(long_url):
-    # is.gd direct link deta hai, no preview page
+    # v.gd direct link deta hai, no preview
     try:
-        r = requests.get(f"https://is.gd/create.php?format=simple&url={long_url}", timeout=5)
+        r = requests.get(f"https://v.gd/create.php?format=simple&url={long_url}", timeout=5)
         if r.status_code == 200 and r.text.startswith("http"):
             return r.text.strip()
     except Exception:
         pass
+    
+    # Agar v.gd fail ho jaye toh tinyurl fallback
+    try:
+        r = requests.get(f"https://tinyurl.com/api-create.php?url={long_url}", timeout=5)
+        if r.status_code == 200 and r.text.startswith("http"):
+            return r.text.strip()
+    except Exception:
+        pass
+        
     return long_url
 
 @bot.message_handler(commands=['start'])
