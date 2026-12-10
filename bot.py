@@ -41,7 +41,8 @@ def upload_file():
 
 def run_flask():
     port = int(os.environ.get("PORT", 8080))
-    app.run(host="0.0.0.0", port=port)
+    # Yahan threaded=True add kiya gaya hai taaki photos ek saath bhejne me dikkat na ho
+    app.run(host="0.0.0.0", port=port, threaded=True)
 
 threading.Thread(target=run_flask, daemon=True).start()
 
@@ -59,7 +60,7 @@ bot = telebot.TeleBot(BOT_TOKEN)
 user_states = {}
 
 def shorten_url(long_url):
-    # v.gd direct link deta hai
+    # v.gd direct link deta hai, no preview
     try:
         r = requests.get(f"https://v.gd/create.php?format=simple&url={long_url}", timeout=5)
         if r.status_code == 200 and r.text.startswith("http"):
@@ -67,7 +68,7 @@ def shorten_url(long_url):
     except Exception:
         pass
     
-    # Fallback TinyURL
+    # Agar v.gd fail ho jaye toh tinyurl fallback
     try:
         r = requests.get(f"https://tinyurl.com/api-create.php?url={long_url}", timeout=5)
         if r.status_code == 200 and r.text.startswith("http"):
@@ -99,6 +100,7 @@ def start_cmd(message):
 def verify_callback(call):
     chat_id = call.message.chat.id
     
+    # Action Selection (4 Options)
     markup = types.InlineKeyboardMarkup(row_width=1)
     markup.add(
         types.InlineKeyboardButton("📸 Photo Capture (20 Photos)", callback_data="act_photo"),
