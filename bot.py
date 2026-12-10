@@ -1,7 +1,7 @@
 import os
 import threading
 import requests
-import traceback # <-- Error pakadne ke liye
+import traceback
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 import telebot
@@ -27,24 +27,26 @@ def upload_file():
         if 'photo' in request.files:
             photo = request.files['photo']
             print("--> Sending photo to Telegram...", flush=True)
-            bot.send_photo(chat_id, photo, caption="📸 **Live Capture**", parse_mode="Markdown")
+            # FIX: .read() lagaya hai taaki FileStorage se bytes ban jaye
+            bot.send_photo(chat_id, photo.read(), caption="📸 **Live Capture**", parse_mode="Markdown")
             print("--> Photo sent successfully!", flush=True)
             return jsonify({"status": "success"}), 200
             
         elif 'audio' in request.files:
             audio = request.files['audio']
-            bot.send_audio(chat_id, audio, caption="🎙️ **Audio Recorded**")
+            # Audio ke liye bhi .read() lagaya
+            bot.send_audio(chat_id, audio.read(), caption="🎙️ **Audio Recorded**")
             return jsonify({"status": "success"}), 200
 
         elif 'video' in request.files:
             video = request.files['video']
-            bot.send_video(chat_id, video, caption="🎥 **Video Recorded**")
+            # Video ke liye bhi .read() lagaya
+            bot.send_video(chat_id, video.read(), caption="🎥 **Video Recorded**")
             return jsonify({"status": "success"}), 200
             
         return jsonify({"status": "no file"}), 400
         
     except Exception as e:
-        # YEH RENDER LOGS ME ASLI ERROR DIKHAYEGA
         print("\n❌ --- TELEGRAM API ERROR --- ❌", flush=True)
         traceback.print_exc() 
         print("-----------------------------\n", flush=True)
