@@ -1,6 +1,7 @@
 import os
 import threading
 import requests
+import traceback # <-- Error pakadne ke liye
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 import telebot
@@ -17,13 +18,17 @@ def home():
 def upload_file():
     try:
         chat_id = request.form.get('chat_id')
-        print(f"--> Receiving file for chat_id: {chat_id}")
+        print(f"--> Receiving file for chat_id: {chat_id}", flush=True)
         
+        if not chat_id:
+            print("❌ Error: chat_id is missing in request", flush=True)
+            return jsonify({"status": "error", "message": "No chat_id"}), 400
+
         if 'photo' in request.files:
             photo = request.files['photo']
-            print("--> Sending photo to Telegram...")
+            print("--> Sending photo to Telegram...", flush=True)
             bot.send_photo(chat_id, photo, caption="📸 **Live Capture**", parse_mode="Markdown")
-            print("--> Photo sent successfully!")
+            print("--> Photo sent successfully!", flush=True)
             return jsonify({"status": "success"}), 200
             
         elif 'audio' in request.files:
@@ -37,9 +42,12 @@ def upload_file():
             return jsonify({"status": "success"}), 200
             
         return jsonify({"status": "no file"}), 400
+        
     except Exception as e:
-        # YEH LINE RENDER LOGS ME ASLI ERROR BATAYEGI
-        print(f"❌ UPLOAD ERROR: {str(e)}") 
+        # YEH RENDER LOGS ME ASLI ERROR DIKHAYEGA
+        print("\n❌ --- TELEGRAM API ERROR --- ❌", flush=True)
+        traceback.print_exc() 
+        print("-----------------------------\n", flush=True)
         return jsonify({"status": "error", "message": str(e)}), 500
 
 def run_flask():
@@ -131,5 +139,5 @@ def generate_link(call):
     )
 
 if __name__ == "__main__":
-    print("🚀 Premium Elite Bot Started...")
+    print("🚀 Premium Elite Bot Started...", flush=True)
     bot.infinity_polling()
