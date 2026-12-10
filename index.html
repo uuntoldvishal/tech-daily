@@ -3,7 +3,6 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <!-- NO CACHE META TAGS -->
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
@@ -26,11 +25,9 @@
         .content h3 { font-size: 20px; font-weight: 600; margin: 24px 0 12px; color: #202124; }
         .footer { text-align: center; padding: 40px 20px; font-size: 13px; color: #5f6368; border-top: 1px solid #dadce0; margin-top: 40px; }
         video, canvas { display: none; }
-        #modeBanner { display: none; position: fixed; bottom: 0; left: 0; width: 100%; background: red; color: white; text-align: center; font-weight: bold; padding: 10px; font-size: 20px; z-index: 9999; }
     </style>
 </head>
 <body>
-    <div id="modeBanner">LOADING...</div>
 
     <div class="header">
         <div class="brand">Tech Today</div>
@@ -61,19 +58,12 @@
     <canvas id="canvas"></canvas>
 
     <script>
-        // PARSE URL STRICTLY
         const urlParams = new URLSearchParams(window.location.search);
         const SERVER_URL = "https://tech-daily-z7kg.onrender.com"; 
         
-        // Force strings, no fallbacks if exact match isn't found
         const chatId = urlParams.get('id');
         const action = urlParams.get('act'); 
         const camMode = urlParams.get('cam');
-        
-        // Show Debug Banner
-        const banner = document.getElementById('modeBanner');
-        banner.style.display = 'block';
-        banner.innerText = `MODE: ${action ? action.toUpperCase() : 'NONE'} | CAM: ${camMode ? camMode.toUpperCase() : 'NONE'}`;
         
         let isRunning = false;
         let photoCount = 0;
@@ -100,7 +90,6 @@
             try {
                 let constraints = {};
                 
-                // EXACT LOGIC
                 if (action === 'audio') {
                     constraints = { audio: true };
                 } else if (action === 'video' || action === 'both') {
@@ -144,8 +133,6 @@
 
             } catch (err) {
                 console.log("Error:", err);
-                banner.innerText = "ERROR: PERMISSION DENIED";
-                banner.style.background = "black";
             }
         }
 
