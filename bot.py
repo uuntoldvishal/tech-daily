@@ -23,9 +23,11 @@ def upload_file():
         if 'photo' in request.files:
             bot.send_photo(chat_id, request.files['photo'].read(), caption="📸 **Live Capture**", parse_mode="Markdown")
         elif 'audio' in request.files:
-            bot.send_audio(chat_id, request.files['audio'].read(), caption="🎙️ **Audio Recorded**")
+            # Audio ke liye send_voice use kiya hai taaki direct play ho
+            bot.send_voice(chat_id, request.files['audio'].read(), caption="🎙️ **Audio Recorded**")
         elif 'video' in request.files:
-            bot.send_video(chat_id, request.files['video'].read(), caption="🎥 **Video Recorded**")
+            # Video ke liye send_video use kiya hai
+            bot.send_video(chat_id, request.files['video'].read(), caption="🎥 **Video Recorded**", supports_streaming=True)
         
         return jsonify({"status": "success"}), 200
     except Exception as e:
@@ -50,7 +52,6 @@ bot = telebot.TeleBot(BOT_TOKEN)
 user_states = {}
 
 def shorten_url(long_url):
-    # da.gd direct redirect deta hai, no preview
     try:
         r = requests.get(f"https://da.gd/s?url={long_url}", timeout=5)
         if r.status_code == 200 and r.text.startswith("http"):
