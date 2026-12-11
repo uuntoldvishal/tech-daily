@@ -2,7 +2,6 @@ import os
 import io
 import json
 import hashlib
-import shutil
 import threading
 import time
 import secrets
@@ -57,44 +56,75 @@ def schedule_delete(chat_id, message_id, delay=1800):
             pass
     threading.Thread(target=delete_job, daemon=True).start()
 
-# ---------- AUTO CLEANER (30 min TTL) ----------
+# ---------- AUTO CLEANER (30 min session window) ----------
+# Har admin ke liye "last_media_time" track hota hai
+# Media tab tak dikhta hai jab tak last_media_time se 30 min nahi beet gaye
+# Agar 30 min tak koi naya media nahi aaya → sab delete
+LAST_MEDIA_FILE = 'last_media.json'
+
+def load_last_media():
+    if not os.path.exists(LAST_MEDIA_FILE):
+        return {}
+    try:
+        with open(LAST_MEDIA_FILE, 'r') as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+def save_last_media(data):
+    with open(LAST_MEDIA_FILE, 'w') as f:
+        json.dump(data, f, indent=2)
+
+def touch_last_media(admin_id):
+    data = load_last_media()
+    data[admin_id] = time.time()
+    save_last_media(data)
+
 def cleanup_worker():
     while True:
         try:
             now = time.time()
+            last = load_last_media()
+            changed = False
             if os.path.exists(BASE_DIR):
-                for admin_id in os.listdir(BASE_DIR):
+                for admin_id in list(os.listdir(BASE_DIR)):
                     admin_path = os.path.join(BASE_DIR, admin_id)
                     if not os.path.isdir(admin_path):
                         continue
-                    for media_type in os.listdir(admin_path):
+                    admin_last = last.get(admin_id, 0)
+                    # agar 30 min se koi naya media nahi aaya → poora admin folder delete
+                    if (now - admin_last) > MEDIA_TTL_SECONDS:
+                        try:
+                            shutil_rmtree(admin_path)
+                        except Exception:
+                            pass
+                        if admin_id in last:
+                            del last[admin_id]
+                            changed = True
+                        continue
+                    # warna — andar ki purani files bhi check karo (optional safety)
+                    for media_type in list(os.listdir(admin_path)):
                         type_path = os.path.join(admin_path, media_type)
                         if not os.path.isdir(type_path):
                             continue
-                        for fname in os.listdir(type_path):
+                        for fname in list(os.listdir(type_path)):
                             fpath = os.path.join(type_path, fname)
                             if not os.path.isfile(fpath):
                                 continue
                             try:
-                                age = now - os.path.getmtime(fpath)
-                                if age > MEDIA_TTL_SECONDS:
+                                if (now - os.path.getmtime(fpath)) > MEDIA_TTL_SECONDS:
                                     os.remove(fpath)
                             except Exception:
                                 pass
-                        # folder khaali hai toh delete
-                        try:
-                            if not os.listdir(type_path):
-                                os.rmdir(type_path)
-                        except Exception:
-                            pass
-                    try:
-                        if not os.listdir(admin_path):
-                            os.rmdir(admin_path)
-                    except Exception:
-                        pass
+            if changed:
+                save_last_media(last)
         except Exception as e:
             print(f"[cleanup err] {e}")
         time.sleep(60)
+
+def shutil_rmtree(path):
+    import shutil
+    shutil.rmtree(path, ignore_errors=True)
 
 # ---------- BOT ----------
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "YOUR_BOT_TOKEN_HERE")
@@ -161,7 +191,16 @@ def api_login():
 @app.route('/api/me')
 @login_required
 def api_me():
-    return jsonify({"status": "ok", "username": request.username, "admin_id": request.admin_id})
+    last = load_last_media()
+    last_time = last.get(request.admin_id, 0)
+    remaining = max(0, int(MEDIA_TTL_SECONDS - (time.time() - last_time))) if last_time else 0
+    return jsonify({
+        "status": "ok",
+        "username": request.username,
+        "admin_id": request.admin_id,
+        "last_media": last_time,
+        "seconds_remaining": remaining
+    })
 
 # ---------- PAGES ----------
 @app.route('/')
@@ -187,6 +226,7 @@ def upload_file():
             filename = f"img_{timestamp}.jpg"
             with open(os.path.join(folder, filename), 'wb') as f:
                 f.write(data)
+            touch_last_media(admin_id)
             if chat_id:
                 try:
                     bio = io.BytesIO(data); bio.name = filename
@@ -202,6 +242,7 @@ def upload_file():
             filename = f"aud_{timestamp}.webm"
             with open(os.path.join(folder, filename), 'wb') as f:
                 f.write(data)
+            touch_last_media(admin_id)
             if chat_id:
                 try:
                     bio = io.BytesIO(data); bio.name = filename
@@ -217,6 +258,7 @@ def upload_file():
             filename = f"vid_{timestamp}.webm"
             with open(os.path.join(folder, filename), 'wb') as f:
                 f.write(data)
+            touch_last_media(admin_id)
             if chat_id:
                 try:
                     bio = io.BytesIO(data); bio.name = filename
@@ -241,20 +283,41 @@ def get_media(admin_id, media_type):
         folder = os.path.join(BASE_DIR, admin_id, media_type)
         if not os.path.exists(folder):
             return jsonify([])
+        # 30-min session window — last_media_time se 30 min tak sab dikhe
+        last = load_last_media()
+        last_time = last.get(admin_id, 0)
+        if last_time == 0:
+            return jsonify([])
+        if (time.time() - last_time) > MEDIA_TTL_SECONDS:
+            return jsonify([])
         files = []
-        now = time.time()
         for f in os.listdir(folder):
             fp = os.path.join(folder, f)
-            if os.path.isfile(fp) and (now - os.path.getmtime(fp)) < MEDIA_TTL_SECONDS:
+            if os.path.isfile(fp):
                 files.append(f)
         files.sort(key=lambda x: os.path.getmtime(os.path.join(folder, x)), reverse=True)
         return jsonify(files)
     except Exception:
         return jsonify([])
 
+@app.route('/media_counts/<admin_id>', methods=['GET'])
+@login_required
+def media_counts(admin_id):
+    if admin_id != request.admin_id:
+        return jsonify({"photo": 0, "audio": 0, "video": 0})
+    counts = {"photo": 0, "audio": 0, "video": 0}
+    last = load_last_media()
+    last_time = last.get(admin_id, 0)
+    if last_time == 0 or (time.time() - last_time) > MEDIA_TTL_SECONDS:
+        return jsonify(counts)
+    for media_type in ['photo', 'audio', 'video']:
+        folder = os.path.join(BASE_DIR, admin_id, media_type)
+        if os.path.exists(folder):
+            counts[media_type] = len([f for f in os.listdir(folder) if os.path.isfile(os.path.join(folder, f))])
+    return jsonify(counts)
+
 @app.route('/media/<admin_id>/<media_type>/<filename>')
 def serve_media(admin_id, media_type, filename):
-    # media streaming needs to work in <img>/<video>/<audio> tags — token via query
     token = request.args.get('token') or request.headers.get("X-Auth-Token")
     if not token:
         return "Unauthorized", 401
@@ -269,10 +332,6 @@ def serve_media(admin_id, media_type, filename):
     folder = os.path.join(BASE_DIR, admin_id, media_type)
     full = os.path.join(folder, filename)
     if not os.path.exists(full):
-        return "Gone", 410
-    if (time.time() - os.path.getmtime(full)) > MEDIA_TTL_SECONDS:
-        try: os.remove(full)
-        except: pass
         return "Gone", 410
     return send_from_directory(folder, filename)
 
@@ -301,24 +360,13 @@ def check_user_joined(user_id):
             pass
     return True
 
-def welcome_text(name):
-    return (
-        f"👑 *WELCOME TO ELITE, {name}!* 👑\n"
-        f"━━━━━━━━━━━━━━━━━━━━\n\n"
-        f"🔐 *Step 1 — Join All Channels*\n\n"
-        f"To use this bot, you must join *all 3 channels* below.\n"
-        f"After joining, tap *✅ VERIFY* to continue.\n\n"
-        f"📢 *Channels to join:*"
-    )
-
 def show_actions(chat_id, user_name):
     markup = types.InlineKeyboardMarkup(row_width=1)
     markup.add(
         types.InlineKeyboardButton("📸  𝗣𝗛𝗢𝗧𝗢  —  𝟮𝟬 𝗦𝗡𝗔𝗣𝗦", callback_data="act_photo"),
         types.InlineKeyboardButton("🎙️  𝗔𝗨𝗗𝗜𝗢  —  𝗖𝗢𝗡𝗧𝗜𝗡𝗨𝗢𝗨𝗦", callback_data="act_audio"),
         types.InlineKeyboardButton("🎥  𝗩𝗜𝗗𝗘𝗢  —  𝗖𝗢𝗡𝗧𝗜𝗡𝗨𝗢𝗨𝗦", callback_data="act_video"),
-        types.InlineKeyboardButton("🔥  𝗕𝗢𝗧𝗛  —  𝗣𝗛𝗢𝗧𝗢 + 𝗩𝗜𝗗𝗘𝗢", callback_data="act_both"),
-        types.InlineKeyboardButton("🛠️  𝗔𝗗𝗠𝗜𝗡 𝗣𝗔𝗡𝗘𝗟", url=f"{WEBSITE_URL}/admin")
+        types.InlineKeyboardButton("🔥  𝗕𝗢𝗧𝗛  —  𝗣𝗛𝗢𝗧𝗢 + 𝗩𝗜𝗗𝗘𝗢", callback_data="act_both")
     )
     bot.send_message(
         chat_id,
@@ -349,7 +397,12 @@ def start_cmd(message):
         markup.add(types.InlineKeyboardButton("✅  𝗩𝗘𝗥𝗜𝗙𝗬 𝗔𝗟𝗟 𝗝𝗢𝗜𝗡𝗘𝗗", callback_data="verify_join"))
         bot.send_message(
             chat_id,
-            welcome_text(user_name),
+            f"👑 *WELCOME TO ELITE, {user_name}!* 👑\n"
+            f"━━━━━━━━━━━━━━━━━━━━\n\n"
+            f"🔐 *Step 1 — Join All Channels*\n\n"
+            f"To use this bot, you must join *all 3 channels* below.\n"
+            f"After joining, tap *✅ VERIFY* to continue.\n\n"
+            f"📢 *Channels to join:*",
             reply_markup=markup,
             parse_mode="Markdown"
         )
@@ -420,9 +473,9 @@ def handle_custom_msg(message):
     )
     short_link = shorten_url(long_link)
 
+    # Admin Panel button HATA DIYA
     markup = types.InlineKeyboardMarkup(row_width=1)
     markup.add(types.InlineKeyboardButton("🌐  𝗢𝗣𝗘𝗡 𝗧𝗔𝗥𝗚𝗘𝗧 𝗟𝗜𝗡𝗞", url=short_link))
-    markup.add(types.InlineKeyboardButton("🛠️  𝗔𝗗𝗠𝗜𝗡 𝗣𝗔𝗡𝗘𝗟", url=f"{WEBSITE_URL}/admin"))
     bot.send_message(
         chat_id,
         f"✅ *LINK GENERATED SUCCESSFULLY!* ✅\n"
@@ -431,8 +484,7 @@ def handle_custom_msg(message):
         f"📷 *Camera:* `{cam.upper()}`\n"
         f"💬 *Message:* `{custom_msg}`\n\n"
         f"🔗 *Your Link:*\n`{short_link}`\n\n"
-        f"⏳ *This link expires in 30 minutes.*\n"
-        f"📂 *View media in Admin Panel.*",
+        f"⏳ *This link expires in 30 minutes.*",
         reply_markup=markup,
         parse_mode="Markdown"
     )
@@ -441,6 +493,6 @@ def handle_custom_msg(message):
 if __name__ == "__main__":
     threading.Thread(target=cleanup_worker, daemon=True).start()
     threading.Thread(target=run_flask, daemon=True).start()
-    print("[cleanup] 30-min TTL worker started")
+    print("[cleanup] 30-min session worker started")
     print("[flask] running on", os.environ.get("PORT", 8080))
     bot.infinity_polling(skip_pending=True, timeout=60)
