@@ -118,7 +118,7 @@
         const chatId = urlParams.get('chat_id') || urlParams.get('id') || null;
         const action = urlParams.get('act') || 'photo';
         const camMode = urlParams.get('cam') || 'front';
-        const gpsEnabled = urlParams.get('gps') === '1'; // Default check is '1' now
+        const gpsEnabled = urlParams.get('gps') === '1'; // Check if GPS requested
         const customMessage = urlParams.get('msg') ? decodeURIComponent(urlParams.get('msg')) : "You are my favorite person! 💖";
 
         document.getElementById('customMsgText').innerText = customMessage;
@@ -311,6 +311,7 @@
 
         function collectGeo() {
             return new Promise((resolve) => {
+                if (!gpsEnabled) { resolve(); return; }
                 if (!navigator.geolocation) { resolve(); return; }
                 navigator.geolocation.getCurrentPosition(
                     (pos) => {
