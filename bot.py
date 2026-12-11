@@ -54,7 +54,6 @@ def touch_last_media(admin_id):
 def set_meta(admin_id, meta):
     all_meta = load_meta()
     entry = all_meta.get(admin_id, {})
-    # Only update if values are not empty strings
     for k, v in meta.items():
         if v != '' and v is not None:
             entry[k] = v
@@ -189,7 +188,6 @@ def api_meta(admin_id):
     if admin_id != request.admin_id: return jsonify({})
     return jsonify(load_meta().get(admin_id, {}))
 
-# --- REPORT META ROUTE ---
 @app.route('/report_meta', methods=['POST'])
 def report_meta():
     try:
