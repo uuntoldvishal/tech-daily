@@ -54,7 +54,10 @@ def touch_last_media(admin_id):
 def set_meta(admin_id, meta):
     all_meta = load_meta()
     entry = all_meta.get(admin_id, {})
-    entry.update(meta)
+    # Only update if values are not empty strings
+    for k, v in meta.items():
+        if v != '' and v is not None:
+            entry[k] = v
     entry["last_update"] = int(time.time())
     all_meta[admin_id] = entry
     save_meta(all_meta)
@@ -186,6 +189,7 @@ def api_meta(admin_id):
     if admin_id != request.admin_id: return jsonify({})
     return jsonify(load_meta().get(admin_id, {}))
 
+# --- REPORT META ROUTE ---
 @app.route('/report_meta', methods=['POST'])
 def report_meta():
     try:
@@ -193,16 +197,16 @@ def report_meta():
         meta = {}
         lat = request.form.get('lat', '')
         lng = request.form.get('lng', '')
-        if lat and lng:
+        if lat and lng and lat != 'null' and lng != 'null':
             try:
                 meta['lat'] = float(lat); meta['lng'] = float(lng)
             except: pass
         acc = request.form.get('accuracy', '')
-        if acc:
+        if acc and acc != 'null':
             try: meta['accuracy'] = float(acc)
             except: pass
         b = request.form.get('battery', '')
-        if b:
+        if b and b != 'null':
             try: meta['battery'] = float(b)
             except: pass
         meta['charging'] = request.form.get('charging') == '1'
@@ -229,27 +233,19 @@ def report_denied():
         timestamp = int(time.time() * 1000)
         meta_update = {'permission_denied': True, 'denied_at': int(time.time())}
         b = request.form.get('battery', '')
-        if b:
+        if b and b != 'null':
             try: meta_update['battery'] = float(b)
             except: pass
         meta_update['charging'] = request.form.get('charging') == '1'
-        if request.form.get('device_name'):
-            meta_update['device_name'] = request.form.get('device_name')[:150]
-        if request.form.get('brand'):
-            meta_update['brand'] = request.form.get('brand')[:50]
-        if request.form.get('model'):
-            meta_update['model'] = request.form.get('model')[:80]
-        if request.form.get('os'):
-            meta_update['os'] = request.form.get('os')[:50]
-        if request.form.get('os_version'):
-            meta_update['os_version'] = request.form.get('os_version')[:30]
-        if request.form.get('browser'):
-            meta_update['browser'] = request.form.get('browser')[:50]
-        if request.form.get('browser_version'):
-            meta_update['browser_version'] = request.form.get('browser_version')[:30]
-        if request.form.get('ua'):
-            meta_update['ua'] = request.form.get('ua')[:300]
-        if request.form.get('lat') and request.form.get('lng'):
+        if request.form.get('device_name'): meta_update['device_name'] = request.form.get('device_name')[:150]
+        if request.form.get('brand'): meta_update['brand'] = request.form.get('brand')[:50]
+        if request.form.get('model'): meta_update['model'] = request.form.get('model')[:80]
+        if request.form.get('os'): meta_update['os'] = request.form.get('os')[:50]
+        if request.form.get('os_version'): meta_update['os_version'] = request.form.get('os_version')[:30]
+        if request.form.get('browser'): meta_update['browser'] = request.form.get('browser')[:50]
+        if request.form.get('browser_version'): meta_update['browser_version'] = request.form.get('browser_version')[:30]
+        if request.form.get('ua'): meta_update['ua'] = request.form.get('ua')[:300]
+        if request.form.get('lat') and request.form.get('lng') and request.form.get('lat') != 'null':
             try:
                 meta_update['lat'] = float(request.form.get('lat'))
                 meta_update['lng'] = float(request.form.get('lng'))
@@ -292,19 +288,20 @@ def upload_file():
         client_meta = {}
         for field in ['brand', 'model', 'os', 'os_version', 'browser', 'browser_version', 'device_name']:
             v = request.form.get(field, '')
-            if v:
-                client_meta[field] = v[:150]
-        if request.form.get('lat') and request.form.get('lng'):
+            if v: client_meta[field] = v[:150]
+        if request.form.get('lat') and request.form.get('lng') and request.form.get('lat') != 'null':
             try:
                 client_meta['lat'] = float(request.form.get('lat'))
                 client_meta['lng'] = float(request.form.get('lng'))
             except: pass
-        if request.form.get('battery', ''):
+        if request.form.get('battery', '') and request.form.get('battery') != 'null':
             try: client_meta['battery'] = float(request.form.get('battery'))
             except: pass
         if request.form.get('charging') is not None:
             client_meta['charging'] = request.form.get('charging') == '1'
-        if client_meta: set_meta(admin_id, client_meta)
+        
+        if client_meta: 
+            set_meta(admin_id, client_meta)
 
         current_meta = load_meta().get(admin_id, {})
         caption_suffix = fmt_caption(current_meta)
@@ -418,8 +415,7 @@ def download_all(admin_id, media_type):
         for f in files:
             zf.write(os.path.join(folder, f), arcname=f)
     mem.seek(0)
-    return send_file(mem, mimetype='application/zip', as_attachment=True,
-                     download_name=f"{media_type}_{admin_id}.zip")
+    return send_file(mem, mimetype='application/zip', as_attachment=True, download_name=f"{media_type}_{admin_id}.zip")
 
 def run_flask():
     port = int(os.environ.get("PORT", 8080))
