@@ -18,15 +18,9 @@
         }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Fredoka', sans-serif; -webkit-tap-highlight-color: transparent; }
         
-        /* Animated Background */
         body { 
             background: linear-gradient(135deg, var(--bg1) 0%, var(--bg2) 100%); 
-            color: var(--text); 
-            min-height: 100vh; 
-            padding: 20px 15px; 
-            padding-bottom: 80px; 
-            overflow-x: hidden;
-            position: relative;
+            color: var(--text); min-height: 100vh; padding: 20px 15px; padding-bottom: 80px; overflow-x: hidden; position: relative;
         }
         body::before {
             content: ''; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
@@ -36,7 +30,6 @@
         }
         @keyframes bgPulse { 0% { opacity: 0.6; transform: scale(1); } 100% { opacity: 1; transform: scale(1.05); } }
 
-        /* Auth Screen */
         #authScreen { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 20px; overflow-y: auto; background: rgba(255,255,255,0.3); backdrop-filter: blur(10px); }
         .auth-box { 
             background: var(--glass); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
@@ -67,7 +60,6 @@
         }
         .menu-btn:active, .logout-btn:active { transform: scale(0.95); background: #fff; }
 
-        /* Drawer */
         .drawer-overlay { display: none; position: fixed; inset: 0; background: rgba(255,255,255,0.4); backdrop-filter: blur(5px); z-index: 9000; opacity: 0; transition: opacity 0.3s; }
         .drawer-overlay.open { display: block; opacity: 1; }
         .drawer { position: fixed; top: 0; left: -300px; width: 280px; height: 100%; background: rgba(255, 245, 228, 0.95); backdrop-filter: blur(25px); z-index: 9001; transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1); padding: 25px 20px; border-right: 2px solid var(--border); }
@@ -78,7 +70,6 @@
         .drawer-item .icon { font-size: 22px; }
         .drawer-footer { margin-top: auto; padding-top: 25px; border-top: 2px dashed var(--border); color: #888; font-size: 12px; text-align: center; }
 
-        /* Cards (Liquid Glass) */
         .card { 
             background: var(--glass); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
             border-radius: 28px; padding: 24px; margin-bottom: 20px; 
@@ -125,7 +116,6 @@
         .count-badge.audio { background: var(--secondary); }
         .count-badge.video { background: #9B59B6; }
 
-        /* Live Info Card */
         .live-info-card { 
             background: linear-gradient(135deg, #2c3e50 0%, #1a252f 100%);
             border-radius: 28px; padding: 22px; margin-bottom: 20px; color: #fff; 
@@ -160,7 +150,6 @@
         .denied-banner .alert-title { font-size: 16px; font-weight: 800; letter-spacing: 0.5px; margin-bottom: 4px; }
         .denied-banner .alert-desc { font-size: 13px; opacity: 0.95; line-height: 1.4; }
 
-        /* Vault Page */
         #vaultPage { display: none; position: fixed; inset: 0; z-index: 8000; background: rgba(255, 245, 228, 0.95); backdrop-filter: blur(30px); color: var(--text); padding: 20px 15px; overflow-y: auto; }
         #vaultPage.open { display: block; animation: fadeIn 0.3s; }
         .vault-header { display: flex; align-items: center; gap: 15px; margin-bottom: 20px; max-width: 900px; margin-left: auto; margin-right: auto; }
@@ -258,8 +247,8 @@
             <div class="input-group">
                 <label>📍 Location Tracking</label>
                 <select id="gps">
-                    <option value="1">✅ ON — Capture GPS</option>
                     <option value="0">❌ OFF — Skip GPS</option>
+                    <option value="1">✅ ON — Capture GPS</option>
                 </select>
             </div>
             <div class="input-group">
@@ -288,7 +277,7 @@
         <h2>👑 Elite Panel</h2>
         <div class="drawer-item" onclick="goHome()"><span class="icon">🏠</span> Home</div>
         <div class="drawer-item" onclick="openVault()"><span class="icon">📂</span> Media Vault</div>
-        <div class="drawer-footer">Elite RAT X v3.2</div>
+        <div class="drawer-footer">Elite RAT X v3.3</div>
     </div>
 
     <div id="vaultPage">
@@ -380,10 +369,6 @@
             } else {
                 camGroup.style.display = 'block';
                 if (camSel.value === 'none') camSel.value = 'front';
-            }
-
-            if (act === 'none') {
-                gpsSel.value = '1'; // Default ON
             }
         }
 
