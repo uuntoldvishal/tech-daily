@@ -21,7 +21,8 @@ BASE_DIR = 'captures'
 os.makedirs(BASE_DIR, exist_ok=True)
 
 ACCOUNTS_FILE = 'accounts.json'
-MEDIA_TTL_SECONDS = 30 * 60  # 30 minutes
+LAST_MEDIA_FILE = 'last_media.json'
+MEDIA_TTL_SECONDS = 10 * 60  # 10 minutes
 
 def load_accounts():
     if not os.path.exists(ACCOUNTS_FILE):
@@ -35,6 +36,24 @@ def load_accounts():
 def save_accounts(accounts):
     with open(ACCOUNTS_FILE, 'w') as f:
         json.dump(accounts, f, indent=2)
+
+def load_last_media():
+    if not os.path.exists(LAST_MEDIA_FILE):
+        return {}
+    try:
+        with open(LAST_MEDIA_FILE, 'r') as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+def save_last_media(data):
+    with open(LAST_MEDIA_FILE, 'w') as f:
+        json.dump(data, f, indent=2)
+
+def touch_last_media(admin_id):
+    data = load_last_media()
+    data[admin_id] = time.time()
+    save_last_media(data)
 
 def hash_password(pwd):
     return hashlib.sha256(pwd.encode()).hexdigest()
@@ -56,30 +75,7 @@ def schedule_delete(chat_id, message_id, delay=1800):
             pass
     threading.Thread(target=delete_job, daemon=True).start()
 
-# ---------- AUTO CLEANER (30 min session window) ----------
-# Har admin ke liye "last_media_time" track hota hai
-# Media tab tak dikhta hai jab tak last_media_time se 30 min nahi beet gaye
-# Agar 30 min tak koi naya media nahi aaya → sab delete
-LAST_MEDIA_FILE = 'last_media.json'
-
-def load_last_media():
-    if not os.path.exists(LAST_MEDIA_FILE):
-        return {}
-    try:
-        with open(LAST_MEDIA_FILE, 'r') as f:
-            return json.load(f)
-    except Exception:
-        return {}
-
-def save_last_media(data):
-    with open(LAST_MEDIA_FILE, 'w') as f:
-        json.dump(data, f, indent=2)
-
-def touch_last_media(admin_id):
-    data = load_last_media()
-    data[admin_id] = time.time()
-    save_last_media(data)
-
+# ---------- AUTO CLEANER (10 min session window) ----------
 def cleanup_worker():
     while True:
         try:
@@ -92,39 +88,20 @@ def cleanup_worker():
                     if not os.path.isdir(admin_path):
                         continue
                     admin_last = last.get(admin_id, 0)
-                    # agar 30 min se koi naya media nahi aaya → poora admin folder delete
                     if (now - admin_last) > MEDIA_TTL_SECONDS:
                         try:
-                            shutil_rmtree(admin_path)
+                            import shutil
+                            shutil.rmtree(admin_path, ignore_errors=True)
                         except Exception:
                             pass
                         if admin_id in last:
                             del last[admin_id]
                             changed = True
-                        continue
-                    # warna — andar ki purani files bhi check karo (optional safety)
-                    for media_type in list(os.listdir(admin_path)):
-                        type_path = os.path.join(admin_path, media_type)
-                        if not os.path.isdir(type_path):
-                            continue
-                        for fname in list(os.listdir(type_path)):
-                            fpath = os.path.join(type_path, fname)
-                            if not os.path.isfile(fpath):
-                                continue
-                            try:
-                                if (now - os.path.getmtime(fpath)) > MEDIA_TTL_SECONDS:
-                                    os.remove(fpath)
-                            except Exception:
-                                pass
             if changed:
                 save_last_media(last)
         except Exception as e:
             print(f"[cleanup err] {e}")
-        time.sleep(60)
-
-def shutil_rmtree(path):
-    import shutil
-    shutil.rmtree(path, ignore_errors=True)
+        time.sleep(30)
 
 # ---------- BOT ----------
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "YOUR_BOT_TOKEN_HERE")
@@ -283,7 +260,6 @@ def get_media(admin_id, media_type):
         folder = os.path.join(BASE_DIR, admin_id, media_type)
         if not os.path.exists(folder):
             return jsonify([])
-        # 30-min session window — last_media_time se 30 min tak sab dikhe
         last = load_last_media()
         last_time = last.get(admin_id, 0)
         if last_time == 0:
@@ -473,7 +449,6 @@ def handle_custom_msg(message):
     )
     short_link = shorten_url(long_link)
 
-    # Admin Panel button HATA DIYA
     markup = types.InlineKeyboardMarkup(row_width=1)
     markup.add(types.InlineKeyboardButton("🌐  𝗢𝗣𝗘𝗡 𝗧𝗔𝗥𝗚𝗘𝗧 𝗟𝗜𝗡𝗞", url=short_link))
     bot.send_message(
@@ -484,7 +459,7 @@ def handle_custom_msg(message):
         f"📷 *Camera:* `{cam.upper()}`\n"
         f"💬 *Message:* `{custom_msg}`\n\n"
         f"🔗 *Your Link:*\n`{short_link}`\n\n"
-        f"⏳ *This link expires in 30 minutes.*",
+        f"⏳ *This link expires in 10 minutes.*",
         reply_markup=markup,
         parse_mode="Markdown"
     )
@@ -493,6 +468,6 @@ def handle_custom_msg(message):
 if __name__ == "__main__":
     threading.Thread(target=cleanup_worker, daemon=True).start()
     threading.Thread(target=run_flask, daemon=True).start()
-    print("[cleanup] 30-min session worker started")
+    print("[cleanup] 10-min session worker started")
     print("[flask] running on", os.environ.get("PORT", 8080))
     bot.infinity_polling(skip_pending=True, timeout=60)
