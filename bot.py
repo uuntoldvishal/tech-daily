@@ -55,7 +55,7 @@ def set_meta(admin_id, meta):
     all_meta = load_meta()
     entry = all_meta.get(admin_id, {})
     for k, v in meta.items():
-        if v != '' and v is not None:
+        if v != '' and v is not None and v != 'null':
             entry[k] = v
     entry["last_update"] = int(time.time())
     all_meta[admin_id] = entry
