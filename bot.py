@@ -80,25 +80,18 @@ def get_admin_dir(admin_id, media_type):
     os.makedirs(path, exist_ok=True)
     return path
 
-# --- FIXED CLEANUP WORKER ---
 def cleanup_worker():
     while True:
         try:
             now = time.time()
             last = load_last_media(); meta = load_meta(); notify = load_notify(); calls = load_calls()
             changed = False
-            
-            # Delete Media Folders
             if os.path.exists(BASE_DIR):
                 for admin_id in list(os.listdir(BASE_DIR)):
                     admin_path = os.path.join(BASE_DIR, admin_id)
                     if not os.path.isdir(admin_path): continue
-                    
                     admin_last = last.get(admin_id, 0)
-                    if admin_last == 0:
-                        # Agar last_media me entry nahi hai, toh folder creation time se check karo
-                        admin_last = os.path.getctime(admin_path)
-                        
+                    if admin_last == 0: admin_last = os.path.getctime(admin_path)
                     if (now - admin_last) > MEDIA_TTL_SECONDS:
                         try:
                             import shutil
@@ -109,25 +102,18 @@ def cleanup_worker():
                         if admin_id in notify: del notify[admin_id]; changed = True
                         if admin_id in calls: del calls[admin_id]; changed = True
 
-            # Delete Old Notifications (Agar 10 min se purane hain)
             for admin_id in list(notify.keys()):
                 notify[admin_id] = [n for n in notify[admin_id] if (now - n.get('time', 0)) < MEDIA_TTL_SECONDS]
                 if not notify[admin_id]: del notify[admin_id]; changed = True
 
-            # Delete Old Call Logs (Agar 10 min se purane hain)
             for admin_id in list(calls.keys()):
                 calls[admin_id] = [c for c in calls[admin_id] if (now - c.get('time', 0)) < MEDIA_TTL_SECONDS]
                 if not calls[admin_id]: del calls[admin_id]; changed = True
 
             if changed: 
-                save_last_media(last)
-                save_meta(meta)
-                save_notify(notify)
-                save_calls(calls)
-                
-        except Exception as e: 
-            print(f"[cleanup err] {e}")
-        time.sleep(30) # Har 30 second me check karega
+                save_last_media(last); save_meta(meta); save_notify(notify); save_calls(calls)
+        except Exception as e: print(f"[cleanup err] {e}")
+        time.sleep(30)
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "YOUR_BOT_TOKEN_HERE")
 WEBSITE_URL = os.environ.get("WEBSITE_URL", "https://tech-daily-z7kg.onrender.com")
