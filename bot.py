@@ -5,7 +5,6 @@ import hashlib
 import threading
 import time
 import secrets
-import zipfile
 import requests
 import urllib.parse
 from functools import wraps
