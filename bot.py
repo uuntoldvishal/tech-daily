@@ -75,7 +75,10 @@ def add_notification(admin_id, app_name, title, text):
     save_notify(all_notify)
 
 def hash_password(pwd): return hashlib.sha256(pwd.encode()).hexdigest()
-def make_admin_id(): return "admin_" + secrets.token_hex(6)
+def make_admin_id(username):
+    # Username se hi ek permanent ID bana rahe hain taaki restart pe na badle
+    base_id = "admin_" + str(abs(hash(username)))[:10]
+    return base_id
 
 def get_admin_dir(admin_id, media_type):
     path = os.path.join(BASE_DIR, admin_id, media_type)
@@ -129,8 +132,10 @@ def api_login():
     accounts = load_accounts()
     acc = accounts.get(uname)
     
+    # AGAR ACCOUNT FILE DELETE HO GAYI (Render restart), TOH USERNAME SE PERMANENT ID BANAO
     if not acc:
-        admin_id = make_admin_id(); token = secrets.token_hex(24)
+        admin_id = make_admin_id(uname)
+        token = secrets.token_hex(24)
         accounts[uname] = {"password_hash": hash_password(pwd), "admin_id": admin_id, "token": token, "created": int(time.time())}
         save_accounts(accounts)
         return jsonify({"status": "ok", "username": uname, "admin_id": admin_id, "token": token})
