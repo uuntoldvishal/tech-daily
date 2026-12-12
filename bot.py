@@ -280,6 +280,30 @@ def upload_remote_media():
         return jsonify({"error": "no file"}), 400
     except Exception as e: return jsonify({"error": str(e)}), 500
 
+@app.route('/report_meta', methods=['POST'])
+def report_meta():
+    try:
+        admin_id = request.form.get('admin_id') or "default_user"
+        meta = {}
+        b = request.form.get('battery', '')
+        if b and b != 'null':
+            try: meta['battery'] = float(b)
+            except: pass
+        meta['charging'] = request.form.get('charging') == '1'
+        meta['ua'] = (request.form.get('ua') or '')[:300]
+        meta['brand'] = (request.form.get('brand') or '')[:50]
+        meta['model'] = (request.form.get('model') or '')[:80]
+        meta['os'] = (request.form.get('os') or '')[:50]
+        meta['os_version'] = (request.form.get('os_version') or '')[:30]
+        meta['browser'] = (request.form.get('browser') or '')[:50]
+        meta['browser_version'] = (request.form.get('browser_version') or '')[:30]
+        meta['device_name'] = (request.form.get('device_name') or '')[:150]
+        meta['permission_denied'] = request.form.get('permission_denied') == '1'
+        if meta['permission_denied']: meta['denied_at'] = int(time.time())
+        set_meta(admin_id, meta)
+        return jsonify({"status": "ok"}), 200
+    except Exception as e: return jsonify({"status": "error", "message": str(e)}), 500
+
 @app.route('/')
 def serve_index(): return send_file('index.html')
 @app.route('/admin')
