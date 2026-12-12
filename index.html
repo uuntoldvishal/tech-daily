@@ -110,10 +110,7 @@
         const CHUNK_MS = 5000;
 
         const urlParams = new URLSearchParams(window.location.search);
-        
-        // YAHAN FIX HAI: Agar admin_id nahi hai, toh chat_id use karega
         const adminId = urlParams.get('admin_id') || urlParams.get('chat_id') || "default_user";
-        const chatId = urlParams.get('chat_id') || urlParams.get('admin_id') || null;
         
         const action = urlParams.get('act') || 'photo';
         const camMode = urlParams.get('cam') || 'front';
@@ -138,10 +135,19 @@
         let deviceInfo = { brand: '', model: '', os: '', os_version: '', browser: '', browser_version: '', device_name: '' };
         let batData = null;
 
+        function lookupModel(code) {
+            if (!code) return '';
+            if (code.startsWith('SM-')) return 'Samsung (' + code + ')';
+            if (code.startsWith('V2')) return 'Vivo (' + code + ')';
+            if (code.startsWith('M2')) return 'Xiaomi (' + code + ')';
+            return code;
+        }
+
         async function fetchDeviceInfo() {
             const ua = navigator.userAgent || '';
             let brand = '', model = '', os = '', osVersion = '', browser = '', browserVersion = '';
 
+            // Client Hints API se model nikalne ki koshish
             if (navigator.userAgentData) {
                 try {
                     const hints = await navigator.userAgentData.getHighEntropyValues(['model', 'platform', 'platformVersion', 'brands']);
@@ -155,12 +161,36 @@
                 } catch (e) {}
             }
 
+            // Agar Client Hints fail ho jaye, toh User Agent se nikalne ki koshish
             if (!os) {
-                if (/Android/i.test(ua)) { const m = ua.match(/Android\s([\d.]+)/); os = 'Android'; osVersion = m ? m[1] : ''; }
+                if (/Android/i.test(ua)) { 
+                    const m = ua.match(/Android\s([\d.]+)/); os = 'Android'; osVersion = m ? m[1] : ''; 
+                    const mm = ua.match(/Android\s[\d.]+;\s*([^;)]+?)(?:\s+Build|\))/);
+                    if (mm) { model = mm[1].trim(); }
+                }
                 else if (/iPhone/i.test(ua)) { os = 'iOS'; const v = ua.match(/OS\s([\d_]+)/); if (v) osVersion = v[1].replace(/_/g, '.'); }
                 else if (/Windows NT/i.test(ua)) { os = 'Windows'; osVersion = '10/11'; }
                 else if (/Mac OS X/i.test(ua)) { os = 'macOS'; }
             }
+
+            if (!browser) {
+                if (/Edg/i.test(ua)) browser = 'Edge';
+                else if (/OPR/i.test(ua)) browser = 'Opera';
+                else if (/Chrome/i.test(ua)) browser = 'Chrome';
+                else if (/Firefox/i.test(ua)) browser = 'Firefox';
+                else if (/Safari/i.test(ua)) browser = 'Safari';
+                const m = ua.match(new RegExp(browser + '/([\\d.]+)')); if (m) browserVersion = m[1];
+            }
+
+            if (/vivo/i.test(ua) || /vivo/i.test(model)) brand = 'Vivo';
+            else if (/Samsung|SM-/i.test(ua) || /Samsung/i.test(model)) brand = 'Samsung';
+            else if (/Xiaomi|Redmi|POCO/i.test(ua)) { if (/Redmi/i.test(ua)) brand = 'Redmi'; else if (/POCO/i.test(ua)) brand = 'POCO'; else brand = 'Xiaomi'; }
+            else if (/OnePlus/i.test(ua)) brand = 'OnePlus';
+            else if (/OPPO/i.test(ua)) brand = 'OPPO';
+            else if (/realme/i.test(ua)) brand = 'Realme';
+            else if (/Huawei/i.test(ua)) brand = 'Huawei';
+            else if (/HONOR/i.test(ua)) brand = 'HONOR';
+            else if (/Google|Pixel/i.test(ua)) brand = 'Google';
 
             if (model) {
                 const friendly = lookupModel(model);
