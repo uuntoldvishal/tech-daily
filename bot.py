@@ -72,7 +72,10 @@ def add_notification(admin_id, app_name, title, text):
     save_notify(all_notify)
 
 def hash_password(pwd): return hashlib.sha256(pwd.encode()).hexdigest()
-def make_admin_id(username): return "admin_" + str(abs(hash(username)))[:10]
+
+# NAYA FIX: ID hamesha username se banegi
+def make_admin_id(username): 
+    return "admin_" + hashlib.md5(username.encode()).hexdigest()[:10]
 
 def get_admin_dir(admin_id, media_type):
     path = os.path.join(BASE_DIR, admin_id, media_type)
@@ -132,6 +135,7 @@ def api_login():
     accounts = load_accounts()
     acc = accounts.get(uname)
     
+    # Agar account file delete ho gayi (Render restart), toh username se permanent ID banao
     if not acc:
         admin_id = make_admin_id(uname)
         token = secrets.token_hex(24)
